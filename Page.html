@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Profile — My Contact Notes</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+  body{font-family:system-ui,Arial;margin:0;background:#f5f7ff;color:#222;display:flex;justify-content:center}
+  .wrap{max-width:700px;padding:16px;width:100%}
+  .card{background:#fff;padding:14px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,0.08);margin-bottom:12px}
+  label{display:block;font-size:13px;color:#555;margin-top:8px}
+  input{width:100%;padding:10px;border-radius:8px;border:1px solid #ddd;margin-top:6px}
+  .btn{background:#007bff;color:#fff;padding:10px 12px;border:none;border-radius:10px;cursor:pointer;margin-top:10px}
+  .row{display:flex;gap:8px}
+  a{color:#007bff;text-decoration:none;font-weight:600}
+  .xp-box{display:flex;align-items:center;gap:12px}
+  .xp-circle{width:68px;height:68px;border-radius:50%;background:linear-gradient(135deg,#7b61ff,#ff6fa0);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800}
+  .xp-bar{height:12px;background:#eee;border-radius:8px;overflow:hidden;flex:1}
+  .xp-fill{height:100%;width:0;background:linear-gradient(90deg,#ffd159,#ff6fa0);transition:width:700ms}
+  .avatars-grid{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .avatar-tile{width:72px;height:72px;border-radius:12px;background:#fafafa;display:flex;align-items:center;justify-content:center;font-size:28px;cursor:pointer;border:2px solid transparent}
+  .avatar-tile.locked{opacity:0.28;cursor:default;filter:grayscale(60%)}
+  .avatar-tile.selected{border-color:#007bff;box-shadow:0 8px 20px rgba(0,0,0,0.08)}
+  .badges-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .badge-pill{padding:8px 12px;border-radius:999px;background:#eee;font-weight:700;opacity:0.35}
+  .badge-pill.unlocked{background:linear-gradient(90deg,#ffd159,#ff6fa0);color:#111;opacity:1}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h2 style="margin:0">Profile</h2>
+      <a href="index.html">Home</a>
+    </div>
+
+    <div class="card">
+      <div style="font-size:13px;color:#666;margin-bottom:8px">Set user info (saved locally on device)</div>
+      <label for="uname">Your name</label>
+      <input id="uname" type="text" placeholder="e.g. Aisha" />
+      <label for="uemail">Email</label>
+      <input id="uemail" type="email" placeholder="you@example.com" />
+      <div style="display:flex;gap:8px">
+        <button class="btn" id="saveProfile">Save</button>
+        <button class="btn" id="clearProfile" style="background:#e53e3e">Clear</button>
+      </div>
+      <div id="msg" style="margin-top:8px;color:#2d8a2d;display:none"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Level & XP</h3>
+      <div class="xp-box" style="margin-top:8px">
+        <div class="xp-circle" id="levelNum">1</div>
+        <div style="flex:1">
+          <div style="display:flex;justify-content:space-between"><div class="muted">XP</div><div id="xpText">0 / 100</div></div>
+          <div class="xp-bar" style="margin-top:8px"><div class="xp-fill" id="xpFill"></div></div>
+        </div>
+      </div>
+      <div style="margin-top:12px;color:#666">Every saved work gives <strong>+100 XP</strong>. Level increases each 100 XP.</div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button class="btn" id="resetXP" style="background:#444">Reset XP</button>
+        <button class="btn" id="exportData">Export Entries</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Avatars</h3>
+      <div style="font-size:13px;color:#666">Click to apply an unlocked avatar</div>
+      <div class="avatars-grid" id="avatarsGrid"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Badges</h3>
+      <div style="font-size:13px;color:#666">Unlocked badges will be bright</div>
+      <div class="badges-row" id="badgesRow"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">App Info</h3>
+      <div style="font-size:13px;color:#666">App: My Contact Notes</div>
+      <div style="margin-top:8px">Version: <strong>1.0.0</strong></div>
+      <div style="margin-top:8px">Developer: <strong>evilarmy787</strong></div>
+      <div style="margin-top:8px;color:#666">Privacy: No data is sent to servers. Everything is stored locally in your device (unless you add cloud sync).</div>
+    </div>
+  </div>
+
+<script>
+  const PROFILE_KEY = "my_contact_notes_profile_v1";
+  const XP_KEY = "my_contact_notes_xp_v1";
+  const REWARDS_KEY = "rewards_unlocked_v1";
+  const ENTRIES_KEY = "my_contact_notes_entries_v2";
+
+  // same reward map as index (keep in sync if you edit)
+  const REWARD_MAP = {
+    2: { avatar: { id: "a1", icon: "🌸", name: "Blossom" }, badge: { id:"b_rookie", name:"Rookie" } },
+    3: { badge: { id:"b_bronze", name:"Bronze" } },
+    4: { avatar: { id: "a2", icon: "🌟", name: "Star" } },
+    5: { badge: { id:"b_silver", name:"Silver" } },
+    7: { avatar: { id: "a3", icon: "👑", name: "Royal" } },
+    10:{ badge: { id:"b_gold", name:"Gold" } }
+  };
+
+  // available avatars set (include all even locked ones)
+  const ALL_AVATARS = [
+    { id: "a_default", icon: "🙂", name: "Default" },
+    { id: "a1", icon: "🌸", name: "Blossom" },
+    { id: "a2", icon: "🌟", name: "Star" },
+    { id: "a3", icon: "👑", name: "Royal" }
+  ];
+
+  // all badges
+  const ALL_BADGES = [
+    { id:"b_rookie", name:"Rookie" },
+    { id:"b_bronze", name:"Bronze" },
+    { id:"b_silver", name:"Silver" },
+    { id:"b_gold", name:"Gold" }
+  ];
+
+  // DOM
+  const uname = document.getElementById("uname");
+  const uemail = document.getElementById("uemail");
+  const saveProfile = document.getElementById("saveProfile");
+  const clearProfile = document.getElementById("clearProfile");
+  const msg = document.getElementById("msg");
+  const levelNum = document.getElementById("levelNum");
+  const xpText = document.getElementById("xpText");
+  const xpFill = document.getElementById("xpFill");
+  const resetXP = document.getElementById("resetXP");
+  const exportData = document.getElementById("exportData");
+  const avatarsGrid = document.getElementById("avatarsGrid");
+  const badgesRow = document.getElementById("badgesRow");
+
+  function loadProfile(){
+    try{
+      const raw = localStorage.getItem(PROFILE_KEY);
+      if(!raw) return;
+      const obj = JSON.parse(raw);
+      uname.value = obj.name||"";
+      uemail.value = obj.email||"";
+    }catch(e){console.error(e);}
+  }
+  function saveProfileLocal(){ const data = { name: uname.value.trim(), email: uemail.value.trim(), avatar: JSON.parse(localStorage.getItem(PROFILE_KEY)||"{}").avatar || null}; localStorage.setItem(PROFILE_KEY, JSON.stringify(data)); showMsg("Profile saved locally.");}
+  function showMsg(t){ msg.textContent = t; msg.style.display="block"; setTimeout(()=> msg.style.display = "none", 2200); }
+  saveProfile.addEventListener("click", saveProfileLocal);
+  clearProfile.addEventListener("click", ()=>{ if(confirm("Clear saved profile?")){ localStorage.removeItem(PROFILE_KEY); uname.value=""; uemail.value=""; showMsg("Profile cleared."); }});
+
+  function loadXP(){ const raw = localStorage.getItem(XP_KEY); return raw ? Number(raw) : 0; }
+  function getLevelFromXP(xp){ return Math.floor(xp / 100) + 1; }
+  function xpPercentToNext(xp){ const cur = getLevelFromXP(xp); const base = (cur-1)*100; return Math.min(100, Math.max(0, ((xp-base)/100)*100)); }
+  function xpNextText(xp){ const cur = getLevelFromXP(xp); const base = (cur-1)*100; return (xp-base) + " / 100"; }
+  function updateLevelUI(){ const xp = loadXP(); const lvl = getLevelFromXP(xp); levelNum.textContent = lvl; xpText.textContent = xpNextText(xp); xpFill.style.width = xpPercentToNext(xp)+"%"; }
+
+  // rewards
+  function loadRewards(){ const raw = localStorage.getItem(REWARDS_KEY); return raw ? JSON.parse(raw) : {avatars:[], badges:[]}; }
+  function saveRewards(obj){ localStorage.setItem(REWARDS_KEY, JSON.stringify(obj)); }
+
+  // render avatars grid
+  function renderAvatars(){
+    const unlocked = loadRewards();
+    const profile = JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}");
+    avatarsGrid.innerHTML = "";
+    ALL_AVATARS.forEach(av=>{
+      const tile = document.createElement("div");
+      tile.className = "avatar-tile";
+      tile.title = av.name;
+      tile.innerHTML = av.icon;
+      const isUnlocked = av.id === "a_default" || unlocked.avatars.includes(av.id);
+      if(!isUnlocked) tile.classList.add("locked");
+      if(profile.avatar && profile.avatar.id === av.id) tile.classList.add("selected");
+      tile.addEventListener("click", ()=>{
+        if(!isUnlocked){ alert("This avatar is locked. Reach required level to unlock."); return; }
+        // apply avatar
+        const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}");
+        p.avatar = { id: av.id, icon: av.icon, name: av.name };
+        localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+        renderAvatars(); alert("Avatar applied.");
+      });
+      avatarsGrid.appendChild(tile);
+    });
+  }
+
+  // render badges row
+  function renderBadges(){
+    const unlocked = loadRewards();
+    badgesRow.innerHTML = "";
+    ALL_BADGES.forEach(b=>{
+      const pill = document.createElement("div");
+      pill.className = "badge-pill " + (unlocked.badges.includes(b.id) ? "unlocked" : "");
+      pill.textContent = b.name;
+      badgesRow.appendChild(pill);
+    });
+  }
+
+  resetXP.addEventListener("click", ()=>{ if(confirm("Reset XP to 0?")){ localStorage.removeItem(XP_KEY); updateLevelUI(); alert("XP reset."); }});
+  exportData.addEventListener("click", ()=>{ const raw = localStorage.getItem(ENTRIES_KEY); const data = raw ? raw : "[]"; const blob = new Blob([data], {type: "application/json"}); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "contact_entries.json"; a.click(); URL.revokeObjectURL(url); });
+
+  // initial
+  loadProfile();
+  updateLevelUI();
+  if(!localStorage.getItem(REWARDS_KEY)) saveRewards({avatars:[], badges:[]});
+  renderAvatars();
+  renderBadges();
+
+  // Also update avatar display when profile changes externally
+  window.addEventListener("storage", (e)=>{ if(e.key === PROFILE_KEY || e.key === REWARDS_KEY){ loadProfile(); updateLevelUI(); renderAvatars(); renderBadges(); } });
+</script>
+</body>
+</html>
